@@ -1,5 +1,6 @@
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -159,13 +160,36 @@ public class Biblioteca {
             System.out.println(membro.getTipo() + " | " + membro.getNome());
         }
 
+        DateTimeFormatter data = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         LocalDate retirada = LocalDate.of(2026, 3, 1);
-        Emprestimo emprestimo = biblioteca.processarEmprestimo(aluno, exemplar, retirada);
-        System.out.println("Prazo para devolução: " + emprestimo.getPrazo());
+        System.out.println("\nHistórico de circulação");
+        Emprestimo primeiro = biblioteca.processarEmprestimo(aluno, exemplar, retirada);
+        imprimirEmprestimo(1, primeiro, data);
+
         Reserva reserva = biblioteca.realizarReserva(professor, livro, retirada.plusDays(1));
-        System.out.println("Reserva de " + reserva.getLivro().getTitulo() + " para " + reserva.getMembro().getNome());
-        biblioteca.processarDevolucao(exemplar, emprestimo.getPrazo().plusDays(2));
-        Multa multa = biblioteca.consultarMultas(aluno).getFirst();
-        System.out.println("Atraso: " + emprestimo.diasDeAtraso() + " dias | Multa: R$ " + multa.getValor().toPlainString());
+        System.out.printf("%s | Reserva do livro %s por %s%n", data.format(reserva.getDataReserva()),
+                reserva.getLivro().getTitulo(), reserva.getMembro().getNome());
+
+        biblioteca.processarDevolucao(exemplar, primeiro.getPrazo().plusDays(2));
+        System.out.printf("%s | Devolução do exemplar %s por %s | 1º empréstimo encerrado%n",
+                data.format(primeiro.getDevolucaoEfetiva()), exemplar.getPatrimonio(), aluno.getNome());
+        for (Multa multa : biblioteca.consultarMultas(aluno)) {
+            if (multa.getEmprestimo() == primeiro) {
+                System.out.printf(Locale.forLanguageTag("pt-BR"), "Atraso de %d dias | Multa de R$ %.2f%n",
+                        primeiro.diasDeAtraso(), multa.getValor());
+            }
+        }
+
+        LocalDate novaRetirada = primeiro.getDevolucaoEfetiva().plusDays(1);
+        Emprestimo segundo = biblioteca.processarEmprestimo(professor, exemplar, novaRetirada);
+        biblioteca.removerReserva(reserva);
+        imprimirEmprestimo(2, segundo, data);
+    }
+
+    private static void imprimirEmprestimo(int numero, Emprestimo emprestimo, DateTimeFormatter data) {
+        Exemplar exemplar = emprestimo.getExemplar();
+        System.out.printf("%s | %dº empréstimo | %s | Exemplar %s | Retirado por %s | Prazo %s%n",
+                data.format(emprestimo.getRetirada()), numero, exemplar.getLivro().getTitulo(),
+                exemplar.getPatrimonio(), emprestimo.getMembro().getNome(), data.format(emprestimo.getPrazo()));
     }
 }
